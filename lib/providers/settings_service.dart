@@ -57,6 +57,9 @@ const String _continueWatchingHideThresholdKey = "continue_watching_hide_thresho
 const String _hiddenWatchNextProgramIdsKey = "hidden_watch_next_program_ids";
 const String _hiddenWatchNextPackagesKey = "hidden_watch_next_packages";
 const String _startOnBootKey = "start_on_boot";
+const String _startupAppKey = "startup_app";
+const String _startupAppOnWakeKey = "startup_app_on_wake";
+const String _startupAppOnScreensaverEndKey = "startup_app_on_screensaver_end";
 const String _showNotificationsWidgetInStatusBarKey = "show_notifications_widget_in_status_bar";
 const String _autoHideNotificationsWidgetKey = "auto_hide_notifications_widget";
 const String _appLanguageKey = "app_language";
@@ -134,6 +137,9 @@ class SettingsService extends ChangeNotifier {
   late List<String> _hiddenWatchNextProgramIds;
   late List<String> _hiddenWatchNextPackages;
   late bool _startOnBoot;
+  late String _startupApp;
+  late bool _startupAppOnWake;
+  late bool _startupAppOnScreensaverEnd;
   late bool _showNotificationsWidgetInStatusBar;
   late bool _autoHideNotificationsWidget;
   late String _appLanguage;
@@ -191,6 +197,10 @@ class SettingsService extends ChangeNotifier {
   List<String> get hiddenWatchNextProgramIds => List.unmodifiable(_hiddenWatchNextProgramIds);
   List<String> get hiddenWatchNextPackages => List.unmodifiable(_hiddenWatchNextPackages);
   bool get startOnBoot => _startOnBoot;
+  /// Package name of the app opened at start-up, or "" for none.
+  String get startupApp => _startupApp;
+  bool get startupAppOnWake => _startupAppOnWake;
+  bool get startupAppOnScreensaverEnd => _startupAppOnScreensaverEnd;
   bool get showNotificationsWidgetInStatusBar => _showNotificationsWidgetInStatusBar;
   bool get autoHideNotificationsWidget => _autoHideNotificationsWidget;
   bool get showWeatherInStatusBar => _showWeatherInStatusBar;
@@ -258,6 +268,9 @@ class SettingsService extends ChangeNotifier {
     _hiddenWatchNextProgramIds = _sharedPreferences.getStringList(_hiddenWatchNextProgramIdsKey) ?? [];
     _hiddenWatchNextPackages = _sharedPreferences.getStringList(_hiddenWatchNextPackagesKey) ?? [];
     _startOnBoot = _sharedPreferences.getBool(_startOnBootKey) ?? false;
+    _startupApp = _sharedPreferences.getString(_startupAppKey) ?? "";
+    _startupAppOnWake = _sharedPreferences.getBool(_startupAppOnWakeKey) ?? true;
+    _startupAppOnScreensaverEnd = _sharedPreferences.getBool(_startupAppOnScreensaverEndKey) ?? false;
     _showNotificationsWidgetInStatusBar = _sharedPreferences.getBool(_showNotificationsWidgetInStatusBarKey) ?? true;
     _autoHideNotificationsWidget = _sharedPreferences.getBool(_autoHideNotificationsWidgetKey) ?? false;
     _appLanguage = _sharedPreferences.getString(_appLanguageKey) ?? "";
@@ -305,6 +318,9 @@ class SettingsService extends ChangeNotifier {
       _hiddenWatchNextProgramIdsKey: _hiddenWatchNextProgramIds,
       _hiddenWatchNextPackagesKey: _hiddenWatchNextPackages,
       _startOnBootKey: _startOnBoot,
+      _startupAppKey: _startupApp,
+      _startupAppOnWakeKey: _startupAppOnWake,
+      _startupAppOnScreensaverEndKey: _startupAppOnScreensaverEnd,
       _showNotificationsWidgetInStatusBarKey: _showNotificationsWidgetInStatusBar,
       _autoHideNotificationsWidgetKey: _autoHideNotificationsWidget,
       _appLanguageKey: _appLanguage,
@@ -582,6 +598,24 @@ class SettingsService extends ChangeNotifier {
   Future<void> setStartOnBoot(bool enabled) async {
     await _sharedPreferences.setBool(_startOnBootKey, enabled);
     _startOnBoot = enabled;
+    notifyListeners();
+  }
+
+  Future<void> setStartupApp(String packageName) async {
+    await _sharedPreferences.setString(_startupAppKey, packageName);
+    _startupApp = packageName;
+    notifyListeners();
+  }
+
+  Future<void> setStartupAppOnWake(bool enabled) async {
+    await _sharedPreferences.setBool(_startupAppOnWakeKey, enabled);
+    _startupAppOnWake = enabled;
+    notifyListeners();
+  }
+
+  Future<void> setStartupAppOnScreensaverEnd(bool enabled) async {
+    await _sharedPreferences.setBool(_startupAppOnScreensaverEndKey, enabled);
+    _startupAppOnScreensaverEnd = enabled;
     notifyListeners();
   }
 

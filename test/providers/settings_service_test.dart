@@ -391,4 +391,43 @@ void main() async {
       expect(service2.autoAddNewApps, isFalse);
     });
   });
+
+  group("startupApp", () {
+    test("defaults: no app, wake on, screensaver end off", () async {
+      final sp = await SharedPreferences.getInstance();
+      final service = SettingsService(sp);
+      expect(service.startupApp, "");
+      expect(service.startupAppOnWake, isTrue);
+      expect(service.startupAppOnScreensaverEnd, isFalse);
+    });
+
+    test("stores values under the keys read by the native side", () async {
+      final sp = await SharedPreferences.getInstance();
+      final service = SettingsService(sp);
+      await service.setStartupApp("com.example.tv");
+      await service.setStartupAppOnWake(false);
+      await service.setStartupAppOnScreensaverEnd(true);
+      expect(service.startupApp, "com.example.tv");
+      expect(service.startupAppOnWake, isFalse);
+      expect(service.startupAppOnScreensaverEnd, isTrue);
+      expect(sp.getString("startup_app"), "com.example.tv");
+      expect(sp.getBool("startup_app_on_wake"), isFalse);
+      expect(sp.getBool("startup_app_on_screensaver_end"), isTrue);
+    });
+
+    test("export and import preserve the start-up app settings", () async {
+      final sp = await SharedPreferences.getInstance();
+      final service1 = SettingsService(sp);
+      await service1.setStartupApp("com.example.tv");
+      await service1.setStartupAppOnScreensaverEnd(true);
+      final exported = service1.exportSettingsMap();
+      expect(exported["startup_app"], "com.example.tv");
+
+      await sp.clear();
+      final service2 = SettingsService(sp);
+      await service2.importSettingsMap(exported);
+      expect(service2.startupApp, "com.example.tv");
+      expect(service2.startupAppOnScreensaverEnd, isTrue);
+    });
+  });
 }

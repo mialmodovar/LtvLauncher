@@ -3,10 +3,12 @@ import 'package:flauncher/l10n/app_localizations.dart';
 import 'package:flauncher/providers/apps_service.dart';
 import 'package:flauncher/providers/launcher_state.dart';
 import 'package:flauncher/providers/settings_service.dart';
+import 'package:flauncher/widgets/rounded_switch_list_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'focusable_settings_tile.dart';
+import 'startup_app_page.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 class AccessibilityPage extends StatefulWidget {
@@ -61,7 +63,11 @@ class _AccessibilityPageState extends State<AccessibilityPage> with WidgetsBindi
     AppLocalizations localizations = AppLocalizations.of(context)!;
     LauncherState launcherState = context.watch<LauncherState>();
     SettingsService settingsService = context.watch<SettingsService>();
+    AppsService appsService = context.watch<AppsService>();
     bool isDefault = launcherState.isDefaultLauncher;
+    final String startupAppPackage = settingsService.startupApp;
+    final String? startupAppName =
+        startupAppPackage.isEmpty ? null : (appsService.getApp(startupAppPackage)?.name ?? startupAppPackage);
 
     return Column(
       children: [
@@ -149,6 +155,67 @@ class _AccessibilityPageState extends State<AccessibilityPage> with WidgetsBindi
                         ),
                   ),
                   onPressed: () => settingsService.setStartOnBoot(!settingsService.startOnBoot),
+                ),
+                const SizedBox(height: 8),
+                FocusableSettingsTile(
+                  leading: Icon(
+                    Icons.play_circle_outline,
+                    color: startupAppPackage.isNotEmpty ? Colors.green : Colors.white54,
+                  ),
+                  title: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('Start-up app', style: Theme.of(context).textTheme.bodyMedium),
+                      const SizedBox(height: 2),
+                      const Text(
+                        'Opens this app when the device starts',
+                        style: TextStyle(color: Colors.white54, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                  trailing: Text(
+                    startupAppName ?? 'None',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: startupAppPackage.isNotEmpty ? Colors.green : Colors.white54,
+                        ),
+                  ),
+                  onPressed: () => Navigator.of(context).pushNamed(StartupAppPage.routeName),
+                ),
+                const SizedBox(height: 8),
+                RoundedSwitchListTile(
+                  value: settingsService.startupAppOnWake,
+                  onChanged: (value) => settingsService.setStartupAppOnWake(value),
+                  title: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('Also when waking from sleep', style: Theme.of(context).textTheme.bodyMedium),
+                      const SizedBox(height: 2),
+                      const Text(
+                        'Opens the start-up app when the TV turns its screen back on',
+                        style: TextStyle(color: Colors.white54, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                  secondary: const Icon(Icons.bedtime),
+                ),
+                RoundedSwitchListTile(
+                  value: settingsService.startupAppOnScreensaverEnd,
+                  onChanged: (value) => settingsService.setStartupAppOnScreensaverEnd(value),
+                  title: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('Also when the screensaver ends', style: Theme.of(context).textTheme.bodyMedium),
+                      const SizedBox(height: 2),
+                      const Text(
+                        'Opens the start-up app when you dismiss the screensaver',
+                        style: TextStyle(color: Colors.white54, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                  secondary: const Icon(Icons.slideshow),
                 ),
                 const SizedBox(height: 16),
                 Padding(
