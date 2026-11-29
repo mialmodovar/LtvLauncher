@@ -20,10 +20,12 @@ package com.leanbitlab.ltvL;
 
 import android.app.NotificationManager;
 import android.content.ComponentName;
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.*;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
@@ -62,6 +64,7 @@ import io.flutter.plugin.common.EventChannel;
 import io.flutter.plugin.common.MethodChannel;
 
 import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -235,6 +238,10 @@ public class MainActivity extends FlutterActivity {
                     } else {
                         result.error("INVALID_ARGUMENT", "Missing id", null);
                     }
+                }
+                case "getWatchNextPoster" -> {
+                    String uri = call.argument("uri");
+                    replyAsync(result, () -> getWatchNextPoster(uri));
                 }
                 case "launchWatchNextProgram" -> {
                     String intentUri = call.argument("intentUri");
@@ -582,9 +589,30 @@ public class MainActivity extends FlutterActivity {
     private boolean launchActivityFromAction(String action) {
         // Prevent Intent Action Injection by only allowing known actions
         if (Settings.ACTION_SETTINGS.equals(action)) {
-            return tryStartActivity(new Intent(action));
+            return startMainSettings();
         }
         return false;
+    }
+
+    private boolean isFireTv() {
+        return getPackageManager().hasSystemFeature("amazon.hardware.fire_tv");
+    }
+
+    /**
+     * Opens the main Settings screen. Fire OS routes ACTION_SETTINGS through Amazon's home screen,
+     * so the launcher would be shown instead of Settings; open its settings activity directly there.
+     */
+    private boolean startMainSettings() {
+        if (isFireTv()) {
+            Intent fireSettings = new Intent(Intent.ACTION_MAIN)
+                    .setComponent(new ComponentName("com.amazon.tv.launcher",
+                            "com.amazon.tv.launcher.ui.MainSettingsActivity"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (tryStartActivity(fireSettings)) {
+                return true;
+            }
+        }
+        return tryStartActivity(new Intent(Settings.ACTION_SETTINGS));
     }
 
     private boolean launchApp(String packageName) {
@@ -713,6 +741,21 @@ public class MainActivity extends FlutterActivity {
         }
 
         return success;
+    }
+
+    /**
+     * Like tryStartActivity, but skips activities that Fire OS resolves to a do-nothing
+     * "compliance" stub (e.g. the Wi-Fi panel), so callers can move on to their fallback.
+     */
+    private boolean tryStartSettingsActivity(Intent intent) {
+        try {
+            ComponentName resolved = intent.resolveActivity(getPackageManager());
+            if (resolved != null && resolved.getClassName().contains(".compliance.CTSDummy")) {
+                return false;
+            }
+        } catch (Exception ignored) {
+        }
+        return tryStartActivity(intent);
     }
 
     private byte[] drawableToByteArray(Drawable drawable) {
@@ -1080,12 +1123,7 @@ public class MainActivity extends FlutterActivity {
                     return true;
                 }
             } catch (Exception ignored) {}
-            try {
-                Intent intent = new Intent(Settings.ACTION_SETTINGS);
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                return tryStartActivity(intent);
-            } catch (Exception ignored) {}
-            return false;
+            return startMainSettings();
         }
         return true;
     }
@@ -1114,13 +1152,13 @@ public class MainActivity extends FlutterActivity {
     private boolean openDefaultLauncherSettings() {
         // 1. Try Android TV home settings
         Intent homeIntent = new Intent(Settings.ACTION_HOME_SETTINGS);
-        if (tryStartActivity(homeIntent)) {
+        if (tryStartSettingsActivity(homeIntent)) {
             return true;
         }
 
         // 2. Try manage default apps settings
         Intent defaultAppsIntent = new Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS);
-        if (tryStartActivity(defaultAppsIntent)) {
+        if (tryStartSettingsActivity(defaultAppsIntent)) {
             return true;
         }
 
@@ -1132,20 +1170,20 @@ public class MainActivity extends FlutterActivity {
         // 1. Try Android Q+ WiFi panel
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             Intent panelIntent = new Intent(Settings.Panel.ACTION_WIFI);
-            if (tryStartActivity(panelIntent)) {
+            if (tryStartSettingsActivity(panelIntent)) {
                 return true;
             }
         }
 
         // 2. Try standard WiFi settings
         Intent wifiIntent = new Intent(Settings.ACTION_WIFI_SETTINGS);
-        if (tryStartActivity(wifiIntent)) {
+        if (tryStartSettingsActivity(wifiIntent)) {
             return true;
         }
 
         // 3. Fallback to general wireless settings
         Intent wirelessIntent = new Intent(Settings.ACTION_WIRELESS_SETTINGS);
-        if (tryStartActivity(wirelessIntent)) {
+        if (tryStartSettingsActivity(wirelessIntent)) {
             return true;
         }
 
@@ -1156,13 +1194,13 @@ public class MainActivity extends FlutterActivity {
     private boolean openVpnSettings() {
         // 1. Try standard VPN settings
         Intent vpnIntent = new Intent(Settings.ACTION_VPN_SETTINGS);
-        if (tryStartActivity(vpnIntent)) {
+        if (tryStartSettingsActivity(vpnIntent)) {
             return true;
         }
 
         // 2. Fallback to general wireless settings
         Intent wirelessIntent = new Intent(Settings.ACTION_WIRELESS_SETTINGS);
-        if (tryStartActivity(wirelessIntent)) {
+        if (tryStartSettingsActivity(wirelessIntent)) {
             return true;
         }
 
@@ -1189,14 +1227,14 @@ public class MainActivity extends FlutterActivity {
 
         // 2. Try standard Android screensaver/dream settings
         Intent dreamIntent = new Intent(Settings.ACTION_DREAM_SETTINGS);
-        if (tryStartActivity(dreamIntent)) {
+        if (tryStartSettingsActivity(dreamIntent)) {
             return true;
         }
 
         // 3. FALLBACK: Try Display Settings (often contains screensaver on newer
         // Android TV/Google TV)
         Intent displayIntent = new Intent(Settings.ACTION_DISPLAY_SETTINGS);
-        if (tryStartActivity(displayIntent)) {
+        if (tryStartSettingsActivity(displayIntent)) {
             return true;
         }
 
@@ -1418,6 +1456,60 @@ public class MainActivity extends FlutterActivity {
         return val != null ? val : "";
     }
 
+    /**
+     * Reads a content:// or android.resource:// poster, downsampled to about 640 px wide, as JPEG.
+     * Returns null when it can't be read.
+     */
+    private byte[] getWatchNextPoster(String uriString) {
+        if (uriString == null) {
+            return null;
+        }
+        try {
+            Uri uri = Uri.parse(uriString);
+            String scheme = uri.getScheme();
+            if (!"content".equals(scheme) && !"android.resource".equals(scheme)) {
+                return null;
+            }
+            ContentResolver resolver = getContentResolver();
+
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            try (InputStream in = resolver.openInputStream(uri)) {
+                if (in == null) {
+                    return null;
+                }
+                BitmapFactory.decodeStream(in, null, bounds);
+            }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                return null;
+            }
+
+            int sampleSize = 1;
+            while (bounds.outWidth / (sampleSize * 2) >= 640) {
+                sampleSize *= 2;
+            }
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inSampleSize = sampleSize;
+            Bitmap bitmap;
+            try (InputStream in = resolver.openInputStream(uri)) {
+                if (in == null) {
+                    return null;
+                }
+                bitmap = BitmapFactory.decodeStream(in, null, options);
+            }
+            if (bitmap == null) {
+                return null;
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 85, out);
+            bitmap.recycle();
+            return out.toByteArray();
+        } catch (Exception | OutOfMemoryError e) {
+            Log.w("MainActivity", "Failed to load watch next poster", e);
+            return null;
+        }
+    }
+
     private List<Map<String, Object>> getWatchNextPrograms() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             return Collections.emptyList();
@@ -1601,12 +1693,7 @@ public class MainActivity extends FlutterActivity {
                 return true;
             }
         } catch (Exception ignored) {}
-        try {
-            Intent intent = new Intent(Settings.ACTION_SETTINGS);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            return tryStartActivity(intent);
-        } catch (Exception ignored) {}
-        return false;
+        return startMainSettings();
     }
 
     private boolean checkWatchNextPermission() {

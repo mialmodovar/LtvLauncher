@@ -46,6 +46,7 @@ WatchNextProgram _fakeProgram({
   required String title,
   int playbackPosition = 100,
   int duration = 200,
+  String posterArtUri = '',
 }) {
   return WatchNextProgram(
     id: id,
@@ -57,7 +58,7 @@ WatchNextProgram _fakeProgram({
     playbackPosition: playbackPosition,
     duration: duration,
     intentUri: 'intent://$packageName',
-    posterArtUri: '',
+    posterArtUri: posterArtUri,
   );
 }
 
@@ -345,6 +346,59 @@ void main() {
       expect(find.text('Video 50%'), findsOneWidget);
       expect(find.text('Video 95%'), findsNothing);
       expect(find.text('Video Unknown Duration'), findsOneWidget);
+    });
+  });
+
+  group('ContinueWatchingRow poster art', () {
+    // 1x1 transparent PNG.
+    final Uint8List png = Uint8List.fromList(const [
+      0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+      0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+      0x89, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xF8, 0xFF, 0xFF, 0x3F,
+      0x00, 0x05, 0xFE, 0x02, 0xFE, 0xA7, 0x35, 0x81, 0x84, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E,
+      0x44, 0xAE, 0x42, 0x60, 0x82,
+    ]);
+
+    testWidgets('loads local poster art through the channel', (tester) async {
+      when(watchNextService.programs).thenReturn([
+        _fakeProgram(id: 1, packageName: 'app.one', title: 'Video 1', posterArtUri: 'content://app.one/poster'),
+      ]);
+      when(watchNextService.getPoster('content://app.one/poster')).thenAnswer((_) async => png);
+
+      await tester.pumpWidget(
+        _buildTestWidget(
+          child: const ContinueWatchingRow(),
+          settingsService: settingsService,
+          watchNextService: watchNextService,
+          appsService: appsService,
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      verify(watchNextService.getPoster('content://app.one/poster')).called(1);
+      expect(find.byKey(const Key('watch_next_poster')), findsOneWidget);
+      expect(find.text('Video 1'), findsOneWidget);
+    });
+
+    testWidgets('keeps the plain card when there is no poster art', (tester) async {
+      when(watchNextService.programs).thenReturn([
+        _fakeProgram(id: 1, packageName: 'app.one', title: 'Video 1'),
+      ]);
+
+      await tester.pumpWidget(
+        _buildTestWidget(
+          child: const ContinueWatchingRow(),
+          settingsService: settingsService,
+          watchNextService: watchNextService,
+          appsService: appsService,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      verifyNever(watchNextService.getPoster(any));
+      expect(find.byKey(const Key('watch_next_poster')), findsNothing);
+      expect(find.text('Video 1'), findsOneWidget);
     });
   });
 }

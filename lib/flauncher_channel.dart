@@ -262,6 +262,15 @@ class FLauncherChannel {
     }
   }
 
+  Future<Uint8List?> getWatchNextPoster(String uri) async {
+    try {
+      return await _methodChannel.invokeMethod<Uint8List>("getWatchNextPoster", {"uri": uri});
+    } catch (e) {
+      _logError('getWatchNextPoster', e);
+      return null;
+    }
+  }
+
   Future<bool> launchWatchNextProgram(String intentUri) async {
     try {
       final bool success = await _methodChannel.invokeMethod("launchWatchNextProgram", {"intentUri": intentUri});

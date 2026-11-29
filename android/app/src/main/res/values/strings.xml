@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_service_description">Brings LTvLauncher back to the front when the Home button is pressed. No screen content is read.</string>
+</resources>

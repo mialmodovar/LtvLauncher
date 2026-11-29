@@ -584,8 +584,17 @@ class _WatchNextCardState extends State<WatchNextCard> with TickerProviderStateM
                               width: 1,
                             ),
                           ),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                          child: Column(
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              // Poster art (draws nothing when missing or failed to load)
+                              _WatchNextPoster(
+                                uri: widget.program.posterArtUri,
+                                watchNextService: widget.watchNextService,
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               // Top row: App icon + Progress badge (no text app title)
@@ -667,6 +676,9 @@ class _WatchNextCardState extends State<WatchNextCard> with TickerProviderStateM
                                 const SizedBox(height: 3.5),
                             ],
                           ),
+                              ),
+                            ],
+                          ),
                         ),
                         // Unfocused dimming overlay
                         IgnorePointer(
@@ -694,4 +706,109 @@ class _WatchNextCardState extends State<WatchNextCard> with TickerProviderStateM
       },
       );
     }
+}
+
+/// Program poster art drawn behind the card content, with gradients that keep the
+/// text and the progress bar legible. Draws nothing when there is no art or it fails.
+class _WatchNextPoster extends StatefulWidget {
+  final String uri;
+  final WatchNextService watchNextService;
+
+  const _WatchNextPoster({
+    required this.uri,
+    required this.watchNextService,
+  });
+
+  @override
+  State<_WatchNextPoster> createState() => _WatchNextPosterState();
+}
+
+class _WatchNextPosterState extends State<_WatchNextPoster> {
+  Uint8List? _bytes;
+
+  bool get _isNetwork => widget.uri.startsWith('http://') || widget.uri.startsWith('https://');
+  bool get _isLocal => widget.uri.startsWith('content://') || widget.uri.startsWith('android.resource://');
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLocal();
+  }
+
+  @override
+  void didUpdateWidget(covariant _WatchNextPoster oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.uri != widget.uri) {
+      _bytes = null;
+      _loadLocal();
+    }
+  }
+
+  Future<void> _loadLocal() async {
+    if (!_isLocal) return;
+    final String uri = widget.uri;
+    try {
+      final bytes = await widget.watchNextService.getPoster(uri);
+      if (mounted && uri == widget.uri && bytes != null && bytes.isNotEmpty) {
+        setState(() => _bytes = bytes);
+      }
+    } catch (_) {}
+  }
+
+  Widget _withScrim(BuildContext context, Widget child, int? frame) {
+    if (frame == null) return const SizedBox.shrink();
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        child,
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: [0.0, 0.3, 0.45, 1.0],
+              colors: [
+                Color(0x73000000),
+                Color(0x00000000),
+                Color(0x40000000),
+                Color(0xE6000000),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isNetwork) {
+      return Image.network(
+        widget.uri,
+        key: const Key('watch_next_poster'),
+        fit: BoxFit.cover,
+        cacheWidth: 640,
+        gaplessPlayback: true,
+        filterQuality: FilterQuality.low,
+        frameBuilder: (context, child, frame, wasSynchronouslyLoaded) =>
+            _withScrim(context, child, wasSynchronouslyLoaded ? 0 : frame),
+        errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+      );
+    }
+    final bytes = _bytes;
+    if (bytes != null) {
+      return Image.memory(
+        bytes,
+        key: const Key('watch_next_poster'),
+        fit: BoxFit.cover,
+        cacheWidth: 640,
+        gaplessPlayback: true,
+        filterQuality: FilterQuality.low,
+        frameBuilder: (context, child, frame, wasSynchronouslyLoaded) =>
+            _withScrim(context, child, wasSynchronouslyLoaded ? 0 : frame),
+        errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+      );
+    }
+    return const SizedBox.shrink();
+  }
 }

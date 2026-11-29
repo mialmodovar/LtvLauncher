@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:developer';
 import 'dart:io' show Platform;
+import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'package:flauncher/flauncher_channel.dart';
 import '../models/watch_next_program.dart';
@@ -132,6 +133,17 @@ class WatchNextService extends ChangeNotifier with WidgetsBindingObserver {
       await refresh();
     }
     return granted;
+  }
+
+  /// Poster bytes for a content:// or android.resource:// art URI (null when unavailable).
+  Future<Uint8List?> getPoster(String uri) async {
+    try {
+      final Uint8List? bytes = await _channel.getWatchNextPoster(uri);
+      return (bytes != null && bytes.isNotEmpty) ? bytes : null;
+    } catch (e) {
+      log('Failed to load watch next poster', name: 'WatchNextService', error: e);
+      return null;
+    }
   }
 
   Future<bool> launch(WatchNextProgram program) async {
