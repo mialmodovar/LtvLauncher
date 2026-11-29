@@ -232,7 +232,11 @@ public class LauncherAccessibilityService extends AccessibilityService {
                 return;
             }
         }
-        if (lastRedirect != 0 && now - lastRedirect < REDIRECT_DEDUPE_MS) {
+        // Each logged START is a separate Home press, so only window events (which can echo a
+        // press already handled) are deduped. A deduped event is checked again once the dedupe
+        // window is over, so a quick second press never leaves Amazon's home in front.
+        if (!"log".equals(source) && lastRedirect != 0 && now - lastRedirect < REDIRECT_DEDUPE_MS) {
+            scheduleRecheck(lastRedirect + REDIRECT_DEDUPE_MS - now);
             return;
         }
 
@@ -260,6 +264,29 @@ public class LauncherAccessibilityService extends AccessibilityService {
         startActivity(intent, ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle());
         lastRedirect = now;
         Log.i(TAG, "redirect to launcher, source=" + source + ", delay=" + (now - triggeredAt) + "ms");
+        // Safety net: if Amazon's home still ends up in front (a press that raced this
+        // redirect), send it back once things settle.
+        scheduleRecheck(REDIRECT_DEDUPE_MS);
+    }
+
+    // A recheck may redirect once; a stale foregroundPackage can't make it loop.
+    private boolean recheckRedirected = false;
+
+    private final Runnable recheck = () -> {
+        if (recheckRedirected) {
+            recheckRedirected = false;
+            return;
+        }
+        if (AMAZON_LAUNCHER.equals(foregroundPackage) && amazonHomeAllowedAt == 0) {
+            recheckRedirected = true;
+            Log.i(TAG, "Amazon home still in front after redirect, sending back");
+            amazonHome("recheck", SystemClock.uptimeMillis());
+        }
+    };
+
+    private void scheduleRecheck(long delayMs) {
+        mainHandler.removeCallbacks(recheck);
+        mainHandler.postDelayed(recheck, Math.max(0, delayMs) + 50);
     }
 
     // ---- Amazon Home tile ----
