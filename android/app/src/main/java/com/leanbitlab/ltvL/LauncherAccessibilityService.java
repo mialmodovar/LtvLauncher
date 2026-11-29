@@ -24,8 +24,8 @@ public class LauncherAccessibilityService extends AccessibilityService {
     private static final String AMAZON_HOME_LOG = "cmp=" + AMAZON_LAUNCHER + "/.ui.HomeActivity";
     private static final long SETTINGS_SUPPRESS_MS = 2500;
     private static final long REDIRECT_DEDUPE_MS = 700;
-    private static final long DOUBLE_PRESS_MS = 1000;
-    private static final long ESCAPE_MS = 1500;
+    // A START of Amazon's home this long after the Amazon Home tile opened it is a Home press.
+    private static final long AMAZON_HOME_REPRESS_MS = 1500;
     private static final long LOGCAT_BACKOFF_MIN_MS = 1000;
     private static final long LOGCAT_BACKOFF_MAX_MS = 30000;
     private static final long LOGCAT_STABLE_MS = 10000;
@@ -41,6 +41,10 @@ public class LauncherAccessibilityService extends AccessibilityService {
     // After a start-up launch, Amazon's home showing up re-launches the start-up app, not the launcher.
     private static final long STARTUP_WINDOW_MS = 6000;
 
+    // Set by AmazonHomeActivity (same process): while non-zero (uptime of the tile's launch),
+    // Amazon's home is allowed to stay instead of being redirected to the launcher.
+    private static volatile long amazonHomeAllowedAt = 0;
+
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     // Written by the logcat thread, read on the main thread.
@@ -51,8 +55,6 @@ public class LauncherAccessibilityService extends AccessibilityService {
 
     // Main thread only.
     private long lastRedirect = 0;
-    private long lastLogTrigger = 0;
-    private long escapeUntil = 0;
     private BroadcastReceiver screenReceiver;
     private String foregroundPackage;
     private boolean screenOffSeen = false;
@@ -85,6 +87,7 @@ public class LauncherAccessibilityService extends AccessibilityService {
         CharSequence packageName = event.getPackageName();
         CharSequence className = event.getClassName();
         trackForeground(packageName);
+        endAmazonHomeAllowedForApp(packageName);
         if (packageName != null && getPackageName().contentEquals(packageName)) {
             onHomeSeen("launcher-window");
         }
@@ -219,18 +222,15 @@ public class LauncherAccessibilityService extends AccessibilityService {
         if (now < suppressUntil) {
             return;
         }
-        if ("log".equals(source)) {
-            long previous = lastLogTrigger;
-            lastLogTrigger = triggeredAt;
-            if (previous != 0 && triggeredAt - previous < DOUBLE_PRESS_MS) {
-                // Quick double press of Home: let Amazon's home stay.
-                escapeUntil = now + ESCAPE_MS;
-                Log.i(TAG, "escape (double press), source=" + source);
+        long allowedAt = amazonHomeAllowedAt;
+        if (allowedAt != 0) {
+            if ("log".equals(source) && triggeredAt - allowedAt >= AMAZON_HOME_REPRESS_MS) {
+                // Home pressed while in Amazon's home: back to the launcher.
+                amazonHomeAllowedAt = 0;
+                Log.i(TAG, "Amazon home allowance ended (Home pressed in Amazon home), source=" + source);
+            } else {
                 return;
             }
-        }
-        if (now < escapeUntil) {
-            return;
         }
         if (lastRedirect != 0 && now - lastRedirect < REDIRECT_DEDUPE_MS) {
             return;
@@ -260,6 +260,33 @@ public class LauncherAccessibilityService extends AccessibilityService {
         startActivity(intent, ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle());
         lastRedirect = now;
         Log.i(TAG, "redirect to launcher, source=" + source + ", delay=" + (now - triggeredAt) + "ms");
+    }
+
+    // ---- Amazon Home tile ----
+
+    /** Called by AmazonHomeActivity right before it opens Amazon's home screen. */
+    static void allowAmazonHome() {
+        amazonHomeAllowedAt = SystemClock.uptimeMillis();
+        Log.i(TAG, "Amazon home allowed (Amazon Home tile)");
+    }
+
+    /** Called by AmazonHomeActivity when there turned out to be no Amazon home to open. */
+    static void cancelAmazonHomeAllowed() {
+        amazonHomeAllowedAt = 0;
+    }
+
+    /** The user opened some other app from Amazon's home: redirects work normally again. */
+    private void endAmazonHomeAllowedForApp(CharSequence packageName) {
+        if (amazonHomeAllowedAt == 0 || packageName == null) {
+            return;
+        }
+        String name = packageName.toString();
+        if (AMAZON_LAUNCHER.equals(name) || getPackageName().equals(name)
+                || "com.android.systemui".equals(name) || "android".equals(name)) {
+            return;
+        }
+        amazonHomeAllowedAt = 0;
+        Log.i(TAG, "Amazon home allowance ended (foreground app " + name + ")");
     }
 
     // ---- Start-up app ----

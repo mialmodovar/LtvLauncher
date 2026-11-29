@@ -89,6 +89,11 @@ public class MainActivity extends FlutterActivity {
     private final String WEATHER_EVENT_CHANNEL = "me.efesser.flauncher/event_weather";
     private final String WATCH_NEXT_EVENT_CHANNEL = "me.efesser.flauncher/event_watch_next";
     private MethodChannel.Result pendingPermissionResult;
+    // The Amazon Home tile is a second launcher activity of this package, but the app list is keyed
+    // by package name, so it gets its own key and is opened through an action.
+    private static final String AMAZON_HOME_KEY = "com.leanbitlab.ltvL.amazonhome";
+    private static final String ACTION_AMAZON_HOME = "com.leanbitlab.ltvL.action.AMAZON_HOME";
+
     private static final ExecutorService sIoExecutor = Executors.newFixedThreadPool(4);
     private static final Handler sMainHandler = new Handler(Looper.getMainLooper());
     // Single thread, so notification snapshots reach Dart in the order they were taken.
@@ -482,7 +487,7 @@ public class MainActivity extends FlutterActivity {
         List<String> uninstalled = new ArrayList<>();
         for (String packageName : packageNames) {
             try {
-                packageManager.getPackageInfo(packageName, 0);
+                packageManager.getPackageInfo(AMAZON_HOME_KEY.equals(packageName) ? getPackageName() : packageName, 0);
             } catch (PackageManager.NameNotFoundException e) {
                 uninstalled.add(packageName);
             }
@@ -515,8 +520,13 @@ public class MainActivity extends FlutterActivity {
 
         PackageManager packageManager = getPackageManager();
         try {
-            ApplicationInfo info = packageManager.getApplicationInfo(packageName, 0);
-            Drawable drawable = info.loadBanner(packageManager);
+            Drawable drawable;
+            if (AMAZON_HOME_KEY.equals(packageName)) {
+                drawable = packageManager.getActivityInfo(new ComponentName(this, AmazonHomeActivity.class), 0)
+                        .loadBanner(packageManager);
+            } else {
+                drawable = packageManager.getApplicationInfo(packageName, 0).loadBanner(packageManager);
+            }
 
             if (drawable != null) {
                 imageBytes = drawableToByteArray(drawable, 320, 180);
@@ -532,8 +542,13 @@ public class MainActivity extends FlutterActivity {
 
         PackageManager packageManager = getPackageManager();
         try {
-            ApplicationInfo info = packageManager.getApplicationInfo(packageName, 0);
-            Drawable drawable = info.loadIcon(packageManager);
+            Drawable drawable;
+            if (AMAZON_HOME_KEY.equals(packageName)) {
+                drawable = packageManager.getActivityInfo(new ComponentName(this, AmazonHomeActivity.class), 0)
+                        .loadIcon(packageManager);
+            } else {
+                drawable = packageManager.getApplicationInfo(packageName, 0).loadIcon(packageManager);
+            }
 
             if (drawable != null) {
                 imageBytes = drawableToByteArray(drawable, 192, 192);
@@ -560,8 +575,12 @@ public class MainActivity extends FlutterActivity {
         Intent intent = new Intent(Intent.ACTION_MAIN)
                 .addCategory(category);
 
-        return getPackageManager()
-                .queryIntentActivities(intent, 0);
+        List<ResolveInfo> activities = new ArrayList<>(getPackageManager()
+                .queryIntentActivities(intent, 0));
+        if (!isFireTv()) {
+            activities.removeIf(info -> AmazonHomeActivity.class.getName().equals(info.activityInfo.name));
+        }
+        return activities;
     }
 
     private Map<String, Serializable> buildAppMap(ActivityInfo activityInfo, boolean sideloaded, String action) {
@@ -572,6 +591,16 @@ public class MainActivity extends FlutterActivity {
         try {
             applicationVersionName = packageManager.getPackageInfo(activityInfo.packageName, 0).versionName;
         } catch (PackageManager.NameNotFoundException ignored) {
+        }
+
+        if (AmazonHomeActivity.class.getName().equals(activityInfo.name)) {
+            Map<String, Serializable> amazonHome = new HashMap<>();
+            amazonHome.put("name", applicationName);
+            amazonHome.put("packageName", AMAZON_HOME_KEY);
+            amazonHome.put("version", "");
+            amazonHome.put("sideloaded", false);
+            amazonHome.put("action", ACTION_AMAZON_HOME);
+            return amazonHome;
         }
 
         Map<String, Serializable> appMap = new HashMap<>();
@@ -590,6 +619,9 @@ public class MainActivity extends FlutterActivity {
         // Prevent Intent Action Injection by only allowing known actions
         if (Settings.ACTION_SETTINGS.equals(action)) {
             return startMainSettings();
+        }
+        if (ACTION_AMAZON_HOME.equals(action)) {
+            return tryStartActivity(new Intent(this, AmazonHomeActivity.class));
         }
         return false;
     }

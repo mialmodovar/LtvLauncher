@@ -92,6 +92,25 @@
             </intent-filter>
         </activity>
 
+        <!-- "Amazon Home" tile: opens Fire TV's own home screen on purpose (see AmazonHomeActivity). -->
+        <activity
+            android:name=".AmazonHomeActivity"
+            android:banner="@drawable/amazon_home_banner"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:icon="@drawable/ic_amazon_home"
+            android:label="Amazon Home"
+            android:noHistory="true"
+            android:taskAffinity="com.leanbitlab.ltvL.amazonhome"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".ClockScreensaverService"
             android:exported="true"
