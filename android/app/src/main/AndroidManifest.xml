@@ -36,6 +36,11 @@
     <uses-permission
         android:name="android.permission.READ_LOGS"
         tools:ignore="ProtectedPermissions" />
+    <!-- Not grantable by the user: `adb shell pm grant com.leanbitlab.ltvL android.permission.WRITE_SECURE_SETTINGS`
+         lets the launcher switch the Home button fix back on after Android turns it off (a force stop). -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
 
     <uses-permission android:name="android.permission.READ_TV_LISTINGS" />
     <uses-permission android:name="com.android.providers.tv.permission.READ_EPG_DATA" />

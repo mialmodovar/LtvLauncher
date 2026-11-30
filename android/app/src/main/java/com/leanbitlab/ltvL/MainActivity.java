@@ -144,6 +144,12 @@ public class MainActivity extends FlutterActivity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        StartupApp.restoreAccessibilityService(this);
+    }
+
+    @Override
     public void cleanUpFlutterEngine(@NonNull FlutterEngine flutterEngine) {
         for (EventChannel.StreamHandler handler : streamHandlers) {
             handler.onCancel(null);

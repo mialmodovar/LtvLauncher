@@ -23,6 +23,7 @@ public class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         if (!Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) return;
+        StartupApp.restoreAccessibilityService(context);
         String startupApp = StartupApp.packageName(context);
         if (startupApp != null) {
             handleStartupApp(context.getApplicationContext(), startupApp);

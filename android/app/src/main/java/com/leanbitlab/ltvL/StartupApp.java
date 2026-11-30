@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.provider.Settings;
 import android.text.TextUtils;
+import android.util.Log;
 
 /**
  * Shared helpers for the "Start-up app" setting: reads the Flutter preferences, builds the launch
@@ -95,5 +96,37 @@ final class StartupApp {
             }
         }
         return false;
+    }
+
+    /**
+     * Android turns an accessibility service off when its app is force-stopped. With
+     * WRITE_SECURE_SETTINGS granted over ADB, the launcher switches the Home button fix back on
+     * itself (at boot and whenever the launcher opens), but only if the user had it on before.
+     */
+    static void restoreAccessibilityService(Context context) {
+        if (context.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        android.content.SharedPreferences prefs =
+                context.getSharedPreferences("ltv_service_guard", Context.MODE_PRIVATE);
+        if (isAccessibilityServiceEnabled(context)) {
+            prefs.edit().putBoolean("wanted", true).apply();
+            return;
+        }
+        if (!prefs.getBoolean("wanted", false)) {
+            return;
+        }
+        try {
+            android.content.ContentResolver cr = context.getContentResolver();
+            String name = context.getPackageName() + "/" + LauncherAccessibilityService.class.getName();
+            String enabled = Settings.Secure.getString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            String value = (enabled == null || enabled.isEmpty() || "null".equals(enabled)) ? name : enabled + ":" + name;
+            Settings.Secure.putString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, value);
+            Settings.Secure.putString(cr, Settings.Secure.ACCESSIBILITY_ENABLED, "1");
+            Log.i(TAG, "Home button fix was off (force stop?): switched back on");
+        } catch (Exception e) {
+            Log.w(TAG, "could not switch the Home button fix back on", e);
+        }
     }
 }
