@@ -135,7 +135,8 @@ class WatchNextService extends ChangeNotifier with WidgetsBindingObserver {
     return granted;
   }
 
-  /// Poster bytes for a content:// or android.resource:// art URI (null when unavailable).
+  /// Poster bytes for a content://, android.resource:// or http(s) art URI (null when unavailable).
+  /// Web posters are cached on disk by the Android side.
   Future<Uint8List?> getPoster(String uri) async {
     try {
       final Uint8List? bytes = await _channel.getWatchNextPoster(uri);

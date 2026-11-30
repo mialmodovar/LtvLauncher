@@ -1505,6 +1505,9 @@ public class MainActivity extends FlutterActivity {
         try {
             Uri uri = Uri.parse(uriString);
             String scheme = uri.getScheme();
+            if ("http".equals(scheme) || "https".equals(scheme)) {
+                return getWebPoster(uriString);
+            }
             if (!"content".equals(scheme) && !"android.resource".equals(scheme)) {
                 return null;
             }
@@ -1545,6 +1548,103 @@ public class MainActivity extends FlutterActivity {
         } catch (Exception | OutOfMemoryError e) {
             Log.w("MainActivity", "Failed to load watch next poster", e);
             return null;
+        }
+    }
+
+    private static final int POSTER_CACHE_MAX = 80;
+    private static final int POSTER_MAX_DOWNLOAD = 8 * 1024 * 1024;
+
+    /**
+     * A web poster (Stremio Origin and others publish https links): kept on disk, already shrunk
+     * to at most 640 px wide, so it is downloaded once instead of on every launcher start.
+     */
+    private byte[] getWebPoster(String url) throws Exception {
+        java.io.File dir = new java.io.File(getCacheDir(), "watch_next_posters");
+        if (!dir.isDirectory() && !dir.mkdirs()) {
+            return null;
+        }
+        java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-1");
+        StringBuilder name = new StringBuilder();
+        for (byte b : md.digest(url.getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
+            name.append(String.format("%02x", b));
+        }
+        java.io.File file = new java.io.File(dir, name + ".jpg");
+        if (file.isFile() && file.length() > 0) {
+            file.setLastModified(System.currentTimeMillis());
+            return java.nio.file.Files.readAllBytes(file.toPath());
+        }
+
+        java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+        conn.setConnectTimeout(10000);
+        conn.setReadTimeout(15000);
+        conn.setInstanceFollowRedirects(true);
+        byte[] raw;
+        try {
+            if (conn.getResponseCode() / 100 != 2) {
+                return null;
+            }
+            try (InputStream in = conn.getInputStream()) {
+                ByteArrayOutputStream buf = new ByteArrayOutputStream();
+                byte[] chunk = new byte[16384];
+                int n;
+                while ((n = in.read(chunk)) > 0) {
+                    buf.write(chunk, 0, n);
+                    if (buf.size() > POSTER_MAX_DOWNLOAD) {
+                        return null;
+                    }
+                }
+                raw = buf.toByteArray();
+            }
+        } finally {
+            conn.disconnect();
+        }
+
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(raw, 0, raw.length, bounds);
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            return null;
+        }
+        int sampleSize = 1;
+        while (bounds.outWidth / (sampleSize * 2) >= 640) {
+            sampleSize *= 2;
+        }
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inSampleSize = sampleSize;
+        Bitmap bitmap = BitmapFactory.decodeByteArray(raw, 0, raw.length, options);
+        if (bitmap == null) {
+            return null;
+        }
+        if (bitmap.getWidth() > 640) {
+            Bitmap scaled = Bitmap.createScaledBitmap(bitmap, 640,
+                    Math.max(1, Math.round(bitmap.getHeight() * 640f / bitmap.getWidth())), true);
+            bitmap.recycle();
+            bitmap = scaled;
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 85, out);
+        bitmap.recycle();
+        byte[] jpeg = out.toByteArray();
+
+        java.io.File tmp = new java.io.File(dir, name + ".tmp");
+        try (java.io.FileOutputStream fos = new java.io.FileOutputStream(tmp)) {
+            fos.write(jpeg);
+        }
+        if (!tmp.renameTo(file)) {
+            tmp.delete();
+        }
+        prunePosterCache(dir);
+        return jpeg;
+    }
+
+    private static void prunePosterCache(java.io.File dir) {
+        java.io.File[] files = dir.listFiles();
+        if (files == null || files.length <= POSTER_CACHE_MAX) {
+            return;
+        }
+        java.util.Arrays.sort(files, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+        for (int i = POSTER_CACHE_MAX; i < files.length; i++) {
+            files[i].delete();
         }
     }
 

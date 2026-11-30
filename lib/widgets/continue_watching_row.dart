@@ -760,8 +760,12 @@ class _WatchNextPoster extends StatefulWidget {
 class _WatchNextPosterState extends State<_WatchNextPoster> {
   Uint8List? _bytes;
 
-  bool get _isNetwork => widget.uri.startsWith('http://') || widget.uri.startsWith('https://');
-  bool get _isLocal => widget.uri.startsWith('content://') || widget.uri.startsWith('android.resource://');
+  // Web posters go through the same channel call: the Android side keeps them on disk, shrunk.
+  bool get _isLocal =>
+      widget.uri.startsWith('content://') ||
+      widget.uri.startsWith('android.resource://') ||
+      widget.uri.startsWith('http://') ||
+      widget.uri.startsWith('https://');
 
   @override
   void initState() {
@@ -816,19 +820,6 @@ class _WatchNextPosterState extends State<_WatchNextPoster> {
 
   @override
   Widget build(BuildContext context) {
-    if (_isNetwork) {
-      return Image.network(
-        widget.uri,
-        key: const Key('watch_next_poster'),
-        fit: BoxFit.cover,
-        cacheWidth: 640,
-        gaplessPlayback: true,
-        filterQuality: FilterQuality.low,
-        frameBuilder: (context, child, frame, wasSynchronouslyLoaded) =>
-            _withScrim(context, child, wasSynchronouslyLoaded ? 0 : frame),
-        errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
-      );
-    }
     final bytes = _bytes;
     if (bytes != null) {
       return Image.memory(
