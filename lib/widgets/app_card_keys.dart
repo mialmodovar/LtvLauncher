@@ -30,8 +30,9 @@ abstract class AppCardKeys {
     LogicalKeyboardKey.accept,
   ];
 
+  // The remote's Menu key (contextMenu) opens the launcher's Settings from anywhere on the home
+  // screen (FLauncher); an app's options stay on a long press of OK.
   static const List<LogicalKeyboardKey> menuKeys = [
-    LogicalKeyboardKey.contextMenu,
     LogicalKeyboardKey.info,
   ];
 
@@ -42,7 +43,6 @@ abstract class AppCardKeys {
     LogicalKeyboardKey.gameButtonA,
     LogicalKeyboardKey.gameButtonSelect,
     LogicalKeyboardKey.space,
-    LogicalKeyboardKey.contextMenu,
     LogicalKeyboardKey.info,
   ];
 

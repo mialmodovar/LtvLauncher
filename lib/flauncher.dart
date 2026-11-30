@@ -26,7 +26,9 @@ import 'package:flauncher/widgets/apps_grid.dart';
 import 'package:flauncher/widgets/category_row.dart';
 import 'package:flauncher/widgets/launcher_alternative_view.dart';
 import 'package:flauncher/widgets/focus_aware_app_bar.dart';
+import 'package:flauncher/widgets/settings/settings_panel.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:flauncher/widgets/continue_watching_row.dart';
 import 'package:flauncher/providers/watch_next_service.dart';
@@ -52,7 +54,18 @@ class _FLauncherState extends State<FLauncher> {
         onInvoke: (_) => _appBarKey.currentState?.focusSettings(),
       ),
     },
-    child: FocusTraversalGroup(
+    child: Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      // The remote's Menu key: the launcher's Settings, wherever the focus is on the home screen.
+      onKeyEvent: (node, event) {
+        if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.contextMenu) {
+          SettingsPanel.show(context);
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: FocusTraversalGroup(
       policy: RowByRowTraversalPolicy(),
       child: Stack(
         children: [
@@ -121,6 +134,7 @@ class _FLauncherState extends State<FLauncher> {
           )
         ]
       )
+    ),
     ),
   );
 
