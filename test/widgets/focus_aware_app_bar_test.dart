@@ -20,6 +20,7 @@ void main() {
     when(service.showNetworkIndicatorInStatusBar).thenReturn(false);
     when(service.showDataWidgetInStatusBar).thenReturn(false);
     when(service.showDateInStatusBar).thenReturn(true);
+    when(service.themes).thenReturn('modern');
     when(service.showTimeInStatusBar).thenReturn(true);
     when(service.showInputsWidgetInStatusBar).thenReturn(true);
     when(service.showNotificationsWidgetInStatusBar).thenReturn(true);
@@ -98,9 +99,9 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    // After focus: app bar height should be the compact status bar height (36)
+    // After focus: app bar height should be the compact status bar height (36 + 24 top inset)
     final animatedContainerFocused = tester.widget<AnimatedContainer>(find.byType(AnimatedContainer));
-    expect(animatedContainerFocused.constraints?.maxHeight, 36.0);
+    expect(animatedContainerFocused.constraints?.maxHeight, 60.0);
   });
 
   testWidgets('FocusAwareAppBar renders inputs button based on setting and availability', (WidgetTester tester) async {

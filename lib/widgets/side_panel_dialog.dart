@@ -1,4 +1,5 @@
 import 'package:flauncher/actions.dart';
+import 'package:flauncher/widgets/glass_surface.dart';
 import 'package:flutter/material.dart';
 
 class SidePanelDialog extends StatelessWidget {
@@ -18,6 +19,30 @@ class SidePanelDialog extends StatelessWidget {
       right: isRightSide ? Radius.zero : const Radius.circular(24),
       left: isRightSide ? const Radius.circular(24) : Radius.zero,
     );
+
+    if (isGlassTheme(context)) {
+      // Frosted wallpaper with a dark tint so the menus stay readable; no shadow to render.
+      return Align(
+        alignment: isRightSide ? Alignment.centerRight : Alignment.centerLeft,
+        child: Material(
+          type: MaterialType.transparency,
+          child: SizedBox(
+            width: width,
+            child: GlassSurface(
+              borderRadius: borderRadius,
+              style: GlassStyle.frosted,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Actions(
+                  actions: { BackIntent: BackAction(context) },
+                  child: child,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return Align(
       alignment: isRightSide ? Alignment.centerRight : Alignment.centerLeft,

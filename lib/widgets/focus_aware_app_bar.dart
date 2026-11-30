@@ -1,3 +1,4 @@
+import 'package:flauncher/widgets/glass_surface.dart';
 import 'package:flauncher/widgets/settings/settings_panel.dart';
 import 'package:flauncher/widgets/settings/inputs_panel.dart';
 import 'package:flauncher/widgets/settings/notifications_panel.dart';
@@ -16,6 +17,9 @@ import 'weather_status_bar_widget.dart';
 /// Status bar height: just the 36dp icon button / pill (default toolbar is 56dp).
 const double _kStatusBarHeight = 36;
 
+/// Gap above the bar, so it clears the TV overscan area (safe zone is ~27dp from the top).
+const double _kTopInset = 24;
+
 class FocusAwareAppBar extends StatefulWidget implements PreferredSizeWidget
 {
   const FocusAwareAppBar({Key? key}) : super(key: key);
@@ -26,7 +30,7 @@ class FocusAwareAppBar extends StatefulWidget implements PreferredSizeWidget
   }
 
   @override
-  Size get preferredSize => Size.fromHeight(_kStatusBarHeight);
+  Size get preferredSize => Size.fromHeight(_kStatusBarHeight + _kTopInset);
 }
 
 class FocusAwareAppBarState extends State<FocusAwareAppBar>
@@ -75,7 +79,7 @@ class FocusAwareAppBarState extends State<FocusAwareAppBar>
             child: AnimatedContainer(
               curve: Curves.decelerate,
               duration: Duration(milliseconds: 150),
-              height: focused ? _kStatusBarHeight : 0,
+              height: focused ? _kStatusBarHeight + _kTopInset : 0,
               child: widget!
             ),
             onFocusChange: (hasFocus) {
@@ -89,7 +93,9 @@ class FocusAwareAppBarState extends State<FocusAwareAppBar>
         return widget!;
       },
       child: RepaintBoundary(
-        child: AppBar(
+        child: Padding(
+          padding: const EdgeInsets.only(top: _kTopInset),
+          child: AppBar(
           // Line the settings glyph up with the left edge of the app tiles below
           // (sections indent 16 + 8 card margin + 8 tile inset = 32dp; the icon
           // button adds 4 padding + 2 border + 2 glyph inset, so start at 24).
@@ -205,7 +211,7 @@ class FocusAwareAppBarState extends State<FocusAwareAppBar>
           // Right side: Weather and Date/Time
           actions: [
             Padding(
-              padding: const EdgeInsets.only(left: 16, right: 32),
+              padding: const EdgeInsets.only(left: 16, right: 48),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -254,9 +260,11 @@ class FocusAwareAppBarState extends State<FocusAwareAppBar>
                         return const SizedBox.shrink();
                       }
 
-                      return Container(
+                      final bool glass = isGlassTheme(context);
+
+                      Widget pill = Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                        decoration: BoxDecoration(
+                        decoration: glass ? null : BoxDecoration(
                           color: Colors.black.withOpacity(0.3),
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
@@ -288,12 +296,17 @@ class FocusAwareAppBarState extends State<FocusAwareAppBar>
                           ],
                         ),
                       );
+                      if (glass) {
+                        pill = GlassSurface(borderRadius: BorderRadius.circular(14), style: GlassStyle.frosted, child: pill);
+                      }
+                      return pill;
                     },
                   ),
                 ],
               ),
             ),
           ],
+        ),
         ),
       ),
     );

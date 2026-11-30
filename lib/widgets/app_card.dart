@@ -24,6 +24,7 @@ import 'package:flauncher/providers/apps_service.dart';
 import 'package:flauncher/providers/settings_service.dart';
 import 'package:flauncher/widgets/application_info_panel.dart';
 import 'package:flauncher/widgets/focus_keyboard_listener.dart';
+import 'package:flauncher/widgets/glass_surface.dart';
 import 'package:flauncher/widgets/app_card_keys.dart';
 import 'package:flauncher/providers/launcher_state.dart';
 import 'package:flauncher/providers/notifications_service.dart';
@@ -199,6 +200,10 @@ class _AppCardState extends State<AppCard> with TickerProviderStateMixin {
         borderRadius = BorderRadius.circular(4);
         innerBorderRadius = BorderRadius.circular(2);
         break;
+      case 'glass':
+        borderRadius = BorderRadius.circular(16);
+        innerBorderRadius = BorderRadius.circular(14);
+        break;
       case 'capsule':
         borderRadius = BorderRadius.circular(100);
         innerBorderRadius = BorderRadius.circular(98);
@@ -249,7 +254,7 @@ class _AppCardState extends State<AppCard> with TickerProviderStateMixin {
                           borderRadius: borderRadius,
                           clipBehavior: Clip.antiAlias,
                           elevation: shouldHighlight ? (themes == 'minimal' ? 6 : (themes == 'classic' ? 8 : 16)) : 0,
-                          shadowColor: (shouldHighlight && themes == 'glow') ? accentColor.withOpacity(0.85) : Colors.black,
+                          shadowColor: (shouldHighlight && (themes == 'glow' || themes == 'glass')) ? accentColor.withOpacity(0.85) : Colors.black,
                           child: Stack(
                             fit: StackFit.expand,
                             children: [
@@ -335,6 +340,18 @@ class _AppCardState extends State<AppCard> with TickerProviderStateMixin {
                                 builder: (context, settings, _) {
                                   final (animationEnabled, accentColorHex) = settings;
                                   final accentColor = Color(int.parse('FF$accentColorHex', radix: 16));
+
+                                  if (themes == 'glass') {
+                                    // Glass layers over the opaque banner; focused: sheen, accent ring and inner ring.
+                                    _animation.stop();
+                                    return IgnorePointer(
+                                      child: GlassOverlay(
+                                        borderRadius: borderRadius,
+                                        style: shouldHighlight && !hideHighlightOutlineOnHomescreen ? GlassStyle.lit : GlassStyle.shell,
+                                        accent: accentColor,
+                                      ),
+                                    );
+                                  }
 
                                   if (shouldHighlight && !hideHighlightOutlineOnHomescreen) {
                                     if (themes == 'premium') {
@@ -619,6 +636,8 @@ class _AppCardState extends State<AppCard> with TickerProviderStateMixin {
         scale = 1.05;
       } else if (theme == 'glow' || theme == 'squircle') {
         scale = 1.12;
+      } else if (theme == 'glass') {
+        scale = 1.08;
       } else {
         scale = 1.1;
       }

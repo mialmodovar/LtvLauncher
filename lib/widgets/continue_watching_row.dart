@@ -5,6 +5,7 @@ import 'package:flauncher/providers/watch_next_service.dart';
 import 'package:flauncher/actions.dart';
 import 'package:flauncher/widgets/app_card_keys.dart';
 import 'package:flauncher/widgets/focus_keyboard_listener.dart';
+import 'package:flauncher/widgets/glass_surface.dart';
 import 'package:flauncher/widgets/watch_next_info_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -284,6 +285,24 @@ class _WatchNextCardState extends State<WatchNextCard> with TickerProviderStateM
     );
   }
 
+  // The Liquid Glass theme replaces the dark card fill by a glass surface.
+  Widget _surface({
+    required bool glass,
+    required BorderRadius borderRadius,
+    required Color accent,
+    required bool focused,
+    required Widget child,
+  }) {
+    if (!glass) return child;
+    return GlassSurface(
+      borderRadius: borderRadius,
+      accent: accent,
+      lit: focused,
+      lens: focused,
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -346,6 +365,10 @@ class _WatchNextCardState extends State<WatchNextCard> with TickerProviderStateM
         borderRadius = BorderRadius.circular(4);
         innerBorderRadius = BorderRadius.circular(2);
         break;
+      case 'glass':
+        borderRadius = BorderRadius.circular(16);
+        innerBorderRadius = BorderRadius.circular(14);
+        break;
       case 'capsule':
         borderRadius = BorderRadius.circular(100);
         innerBorderRadius = BorderRadius.circular(98);
@@ -369,6 +392,8 @@ class _WatchNextCardState extends State<WatchNextCard> with TickerProviderStateM
         scale = 1.05;
       } else if (themes == 'glow' || themes == 'squircle') {
         scale = 1.12;
+      } else if (themes == 'glass') {
+        scale = 1.08;
       } else {
         scale = 1.1;
       }
@@ -386,13 +411,16 @@ class _WatchNextCardState extends State<WatchNextCard> with TickerProviderStateM
     final double elevation = shouldHighlight
         ? (themes == 'minimal' ? 6 : (themes == 'classic' ? 8 : 16))
         : 0;
-    final Color shadowColor = (shouldHighlight && themes == 'glow')
+    final Color shadowColor = (shouldHighlight && (themes == 'glow' || themes == 'glass'))
         ? accentColor.withOpacity(0.85)
         : Colors.black;
 
     Widget? highlightWidget;
     if (shouldHighlight && !hideHighlightOutlineOnHomescreen) {
-      if (themes == 'premium') {
+      if (themes == 'glass') {
+        // The glass surface draws the accent ring itself.
+        _animation.stop();
+      } else if (themes == 'premium') {
         _animation.stop();
       } else if (themes == 'classic') {
         _animation.stop();
@@ -568,8 +596,13 @@ class _WatchNextCardState extends State<WatchNextCard> with TickerProviderStateM
                       fit: StackFit.expand,
                       children: [
                         // Card surface with subtle dark gradient and border
-                        Container(
-                          decoration: BoxDecoration(
+                        _surface(
+                          glass: themes == 'glass',
+                          borderRadius: borderRadius,
+                          accent: accentColor,
+                          focused: shouldHighlight && !hideHighlightOutlineOnHomescreen,
+                          child: Container(
+                          decoration: themes == 'glass' ? null : BoxDecoration(
                             borderRadius: borderRadius,
                             gradient: const LinearGradient(
                               begin: Alignment.topLeft,
@@ -679,6 +712,7 @@ class _WatchNextCardState extends State<WatchNextCard> with TickerProviderStateM
                               ),
                             ],
                           ),
+                        ),
                         ),
                         // Unfocused dimming overlay
                         IgnorePointer(

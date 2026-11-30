@@ -41,7 +41,8 @@ class ThemesPage extends StatelessWidget {
             currentShape == 'squircle' ||
             currentShape == 'classic' ||
             currentShape == 'minimal' ||
-            currentShape == 'capsule';
+            currentShape == 'capsule' ||
+            currentShape == 'glass';
 
         return Column(
           children: [
@@ -99,6 +100,13 @@ class ThemesPage extends StatelessWidget {
                       groupValue: currentShape,
                       onChanged: (value) => settingsService.setThemes(value!),
                       autofocus: currentShape == 'capsule',
+                    ),
+                    _ShapeRadioTile(
+                      title: 'Liquid Glass',
+                      value: 'glass',
+                      groupValue: currentShape,
+                      onChanged: (value) => settingsService.setThemes(value!),
+                      autofocus: currentShape == 'glass',
                     ),
                   ],
                 ),
